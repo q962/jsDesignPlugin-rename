@@ -1,0 +1,7 @@
+{
+  "name": "批量重命名",
+  "id": "171d9abb-24e8-4c09-b56d-4f5af5420d83",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html"
+}

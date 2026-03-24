@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>批量重命名</title>
+    <style>
+      * {
+        user-select: none;
+        color: var(--text);
+      }
+
+      .jsdesign-light {
+        --bg-color: #f8f9fa;
+        --panel-bg: #ffffff;
+        --text-main: #2d3436;
+        --text-sub: #636e72;
+        --border-color: #dfe6e9;
+        --primary-color: #0984e3;
+        --primary-hover: #74b9ff;
+        --error-color: #d63031;
+
+        --regex-border: #0984e3;
+        --regex-bg: rgba(9, 132, 227, 0.08);
+        --manual-border: #00b894;
+        --manual-bg: #e0fbf5;
+        --manual-text: #006250;
+        --disabled-bg: #f9f9f9;
+        --disabled-border: #dfe6e9;
+        --disabled-text: #636e72;
+
+        --shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        --radius: 6px;
+        --font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+
+        --row-height: 32px;
+        --input-height: 28px;
+        --font-size-sm: 12px;
+      }
+
+      .jsdesign-dark {
+        --bg-color: #121212;
+        --panel-bg: #1e1e24;
+        --text-main: #e0e0e0;
+        --text-sub: #a0a0a0;
+        --border-color: #333639;
+
+        --primary-color: #0fb9b1;
+        --primary-hover: #26de81;
+        --error-color: #ff5252;
+
+        --regex-border: #45aaf2;
+        --regex-bg: rgba(69, 170, 242, 0.12);
+        --manual-border: #20bf6b;
+        --manual-bg: rgba(32, 191, 107, 0.12);
+        --manual-text: #2ecc71;
+
+        --disabled-bg: #16161a;
+        --disabled-border: #2d2d30;
+        --disabled-text: #505050;
+
+        --shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        --radius: 6px;
+        --font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+          Arial, sans-serif;
+
+        --row-height: 32px;
+        --input-height: 28px;
+        --font-size-sm: 12px;
+      }
+
+      body {
+        font-family: var(--font-family);
+        background-color: var(--bg-color);
+        color: var(--text-main);
+        margin: 0;
+        padding: 20px;
+        box-sizing: border-box;
+        display: flex;
+        justify-content: center;
+      }
+
+      .renamer-container {
+        width: 100%;
+        background: var(--panel-bg);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 15px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        border: 1px solid var(--border-color);
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 10px;
+        align-items: end;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-color);
+        position: relative;
+      }
+
+      .regex-error {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        font-size: 11px;
+        color: var(--error-color);
+        background: #fff0f0;
+        padding: 2px 8px;
+        border-radius: 4px;
+        border: 1px solid var(--error-color);
+        display: none;
+        z-index: 20;
+        white-space: nowrap;
+      }
+      .input-group.has-error .regex-error {
+        display: block;
+      }
+      .input-group.has-error input {
+        border-color: var(--error-color) !important;
+        background-color: #fff0f0 !important;
+        color: var(--bg-color);
+      }
+
+      .input-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        position: relative;
+      }
+
+      .input-group label {
+        font-size: 11px;
+        color: var(--text-sub);
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      input[type="text"] {
+        padding: 0 8px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        font-size: var(--font-size-sm);
+        outline: none;
+        height: var(--input-height);
+        box-sizing: border-box;
+        transition: all 0.2s;
+        background-color: unset;
+      }
+
+      .table-wrapper {
+        flex: 1;
+        overflow-y: auto;
+        max-height: 60vh;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--font-size-sm);
+        table-layout: fixed;
+      }
+
+      thead {
+        position: sticky;
+        top: 0;
+        background: var(--bg-color);
+        z-index: 10;
+      }
+
+      th {
+        text-align: left;
+        padding: 8px;
+        color: var(--text-sub);
+        border-bottom: 2px solid var(--border-color);
+      }
+
+      .col-check {
+        width: 40px;
+        text-align: center;
+      }
+
+      td {
+        padding: 4px 8px;
+        height: var(--row-height);
+        border-bottom: 1px solid var(--border-color);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .col-new input {
+        width: 100%;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        background: transparent;
+        height: 24px;
+        font-family: monospace;
+      }
+
+      .mode-regex {
+        color: var(--primary-color);
+        background: var(--regex-bg) !important;
+        border-color: var(--regex-border) !important;
+      }
+      .mode-manual {
+        color: var(--manual-text);
+        background: var(--manual-bg) !important;
+        border-color: var(--manual-border) !important;
+        font-weight: bold;
+      }
+
+      tr.unchecked-row {
+        opacity: 0.5;
+      }
+
+      .footer {
+        display: flex;
+        justify-content: flex-end;
+        padding-top: 10px;
+      }
+
+      .btn-confirm {
+        padding: 8px 24px;
+
+        background-color: var(--primary-color);
+        color: white;
+
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-root" style="width: 100%"></div>
+
+    <script>
+      let signals = {};
+      function on(signal, listener) {
+        if (!signals[signal]) {
+          signals[signal] = [];
+        }
+        signals[signal].push(listener);
+      }
+
+      function emit(signal, data, is_local = false) {
+        if (!is_local)
+          parent.postMessage(
+            { pluginMessage: { signal: signal, data: data } },
+            "*",
+          );
+        else {
+          onmessage({
+            data: {
+              pluginMessage: {
+                signal: signal,
+                data: data,
+              },
+            },
+          });
+        }
+      }
+
+      onmessage = (event) => {
+        if (
+          !event.data.pluginMessage ||
+          !signals[event.data.pluginMessage.signal]
+        )
+          return;
+
+        for (let listener of signals[event.data.pluginMessage.signal]) {
+          listener(event.data.pluginMessage.data);
+        }
+      };
+
+      function log(msg) {
+        emit("log", msg);
+      }
+    </script>
+
+    <script>
+      function createBatchRenamer(dataList, container) {
+        // 1. 初始化状态
+        let stateList = dataList.map((item, index) => ({
+          id: index,
+          originalName: item.name,
+          currentPreview: item.name,
+          isManual: false,
+          manualValue: "",
+          isSelected: true,
+        }));
+
+        // 2. 渲染基础架构
+        container.innerHTML = `
+          <div class="renamer-container">
+              <div class="controls">
+                  <div class="input-group" id="group-pattern">
+                      <label>正则匹配 (Regex)</label>
+                      <input type="text" id="regex-pattern" placeholder="例如: ^Layer_">
+                      <div class="regex-error" id="regex-error-msg"></div>
+                  </div>
+                  <div class="input-group">
+                      <label>替换为 (Replacement)</label>
+                      <input type="text" id="regex-replace" placeholder="例如: New_">
+                  </div>
+              </div>
+
+              <div class="table-wrapper">
+                  <table>
+                      <thead>
+                          <tr>
+                              <th class="col-check"><input type="checkbox" id="check-all" checked></th>
+                              <th style="width: 40%">原始名称</th>
+                              <th>预览 / 手动修改</th>
+                          </tr>
+                      </thead>
+                      <tbody id="table-body"></tbody>
+                  </table>
+              </div>
+
+              <div class="footer">
+                  <button class="btn-confirm" id="btn-confirm">应用修改</button>
+              </div>
+          </div>
+      `;
+
+        const tbody = container.querySelector("#table-body");
+        const inputPattern = container.querySelector("#regex-pattern");
+        const inputReplace = container.querySelector("#regex-replace");
+        const groupPattern = container.querySelector("#group-pattern");
+        const errorMsg = container.querySelector("#regex-error-msg");
+        const checkAll = container.querySelector("#check-all");
+
+        // 3. 核心功能：刷新预览
+        function refreshPreview() {
+          const patternStr = inputPattern.value; // 不使用 trim()，支持空格匹配
+          const replaceStr = inputReplace.value;
+          let compiledRegex = null;
+
+          // 验证正则
+          try {
+            if (patternStr) {
+              compiledRegex = new RegExp(patternStr, "g");
+            }
+            groupPattern.classList.remove("has-error");
+          } catch (e) {
+            groupPattern.classList.add("has-error");
+            errorMsg.textContent = "正则错误: " + e.message;
+            return;
+          }
+
+          // 更新逻辑
+          stateList.forEach((item) => {
+            const row = tbody.querySelector(`tr[data-id="${item.id}"]`);
+            const inputEl = row.querySelector(".new-name-input");
+
+            if (!item.isManual) {
+              if (compiledRegex) {
+                item.currentPreview = item.originalName.replace(
+                  compiledRegex,
+                  replaceStr,
+                );
+              } else {
+                item.currentPreview = item.originalName;
+              }
+              inputEl.value = item.currentPreview;
+              if (item.originalName != item.currentPreview) {
+                inputEl.className = "new-name-input mode-regex";
+              } else {
+                inputEl.className = "new-name-input";
+              }
+            } else {
+              inputEl.className = "new-name-input mode-manual";
+            }
+          });
+        }
+
+        // 4. 初次渲染表格
+        function initTable() {
+          tbody.innerHTML = stateList
+            .map(
+              (item) => `
+              <tr data-id="${item.id}" class="${item.isSelected ? "" : "unchecked-row"}">
+                  <td class="col-check"><input type="checkbox" class="row-check" ${item.isSelected ? "checked" : ""}></td>
+                  <td title="${item.originalName}">${item.originalName}</td>
+                  <td class="col-new">
+                      <input type="text" class="new-name-input" value="${item.currentPreview}">
+                  </td>
+              </tr>
+          `,
+            )
+            .join("");
+
+          // 事件委派：处理勾选
+          tbody.addEventListener("change", (e) => {
+            if (e.target.classList.contains("row-check")) {
+              const tr = e.target.closest("tr");
+              const id = parseInt(tr.dataset.id);
+              const item = stateList.find((i) => i.id === id);
+              item.isSelected = e.target.checked;
+              tr.classList.toggle("unchecked-row", !item.isSelected);
+            }
+          });
+
+          // 事件委派：处理手动修改预览
+          tbody.addEventListener("input", (e) => {
+            if (e.target.classList.contains("new-name-input")) {
+              const tr = e.target.closest("tr");
+              const id = parseInt(tr.dataset.id);
+              const item = stateList.find((i) => i.id === id);
+              const val = e.target.value;
+
+              if (val === "" || val === item.originalName) {
+                item.isManual = false;
+                refreshPreview(); // 恢复正则计算
+              } else {
+                item.isManual = true;
+                item.manualValue = val;
+                e.target.className = "new-name-input mode-manual";
+              }
+            }
+          });
+        }
+
+        // 5. 绑定全局输入事件 (实时预览的关键)
+        inputPattern.addEventListener("input", refreshPreview);
+        inputReplace.addEventListener("input", refreshPreview);
+
+        // 全选/反选
+        checkAll.addEventListener("change", (e) => {
+          const isChecked = e.target.checked;
+          stateList.forEach((item) => (item.isSelected = isChecked));
+          container
+            .querySelectorAll(".row-check")
+            .forEach((cb) => (cb.checked = isChecked));
+          container
+            .querySelectorAll("tbody tr")
+            .forEach((tr) => tr.classList.toggle("unchecked-row", !isChecked));
+        });
+
+        const out_obj = {};
+
+        container
+          .querySelector("#btn-confirm")
+          .addEventListener("click", () => {
+            stateList
+              .filter((item) => item.isSelected)
+              .forEach((item) => {
+                const new_name = item.isManual
+                  ? item.manualValue
+                  : item.currentPreview;
+
+                if (new_name != dataList[item.id].name)
+                  dataList[item.id].new_name = new_name;
+              });
+            out_obj.confirm();
+          });
+
+        // 启动
+        initTable();
+
+        return out_obj;
+      }
+
+      // // 示例运行
+      // const mockData = [
+      //   { name: "Layer_Background_01" },
+      //   { name: "Layer_Background_02" },
+      //   { name: "Icon_User_v1" },
+      //   { name: "Icon_Settings_v1" },
+      //   { name: "Btn_Action_Confirm" },
+      // ];
+
+      // createBatchRenamer(mockData, document.getElementById("app-root"));
+    </script>
+
+    <script>
+      on("update-selection", function (nodes) {
+        createBatchRenamer(nodes, document.getElementById("app-root")).confirm =
+          () => {
+            emit("rename", nodes);
+          };
+      });
+    </script>
+  </body>
+</html>
